@@ -182,6 +182,14 @@ module ActionView
 
     module Tags
       class Base
+        # to_region_select_tag relies on FormOptionsHelper (for region_options_for_select) and on the
+        # private select helpers placeholder_required? and add_options. Through Rails 7.0 Tags::Base
+        # included all of them; Rails 7.1 moved them into its select tag classes (the helpers into
+        # Tags::SelectRenderer). Include them only when they're missing, so this is a no-op on Rails 7.0
+        # and earlier.
+        include FormOptionsHelper unless include?(FormOptionsHelper)
+        include SelectRenderer if defined?(SelectRenderer) && !include?(SelectRenderer)
+
         def to_region_select_tag(parent_region, options = {}, html_options = {})
           html_options = html_options.stringify_keys
           add_default_name_and_id(html_options)
@@ -189,7 +197,7 @@ module ActionView
             raise ArgumentError, "include_blank cannot be false for a required field." if options[:include_blank] == false
             options[:include_blank] ||= true unless options[:prompt]
           end
-          value = options.fetch(:selected) { method(:value).arity.zero? ? value : value(object) }
+          value = options.fetch(:selected) { method(:value).arity.zero? ? value() : value(object) }
           priority_regions = options[:priority] || []
           opts = add_options(region_options_for_select(parent_region.subregions, value, priority: priority_regions), options, value)
           select = content_tag("select", opts, html_options)

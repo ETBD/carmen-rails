@@ -1,17 +1,20 @@
 require 'test_helper'
 
-class CarmenViewHelperTest < MiniTest::Unit::TestCase
+class CarmenViewHelperTest < Minitest::Test
   include ActionView::Helpers::FormOptionsHelper
   include ActionView::Helpers::FormTagHelper
-  include ActionDispatch::Assertions::SelectorAssertions
+  include Rails::Dom::Testing::Assertions::SelectorAssertions
+
+  Model = Struct.new(:country_code, :subregion_code, :attribute_name)
 
   def setup
-    @object = OpenStruct.new
+    @object = Model.new
     def @object.to_s; 'object'; end
   end
 
-  def response_from_page
-    HTML::Document.new(@html).root
+  # The document assert_select runs against.
+  def document_root_element
+    Nokogiri::HTML::Document.parse(@html).root
   end
 
   def test_basic_country_select
@@ -34,7 +37,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
 
   def test_country_selected_object_option
     @object.country_code = 'OC'
-    override_object = OpenStruct.new(:country_code => 'ES')
+    override_object = Model.new("ES")
     @html = country_select(@object, :country_code, {:object => override_object})
 
     assert_select('option[selected="selected"][value="ES"]')
@@ -123,6 +126,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
     expected = <<-HTML
       <select id="object_subregion_code" name="object[subregion_code]">
         <option value="AO">Airstrip One</option>
+<option value="AT">Airstrip-Two</option>
       </select>
     HTML
 
@@ -135,6 +139,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
     expected = <<-HTML
       <select id="object_subregion_code" name="object[subregion_code]">
         <option value="AO">Airstrip One</option>
+<option value="AT">Airstrip-Two</option>
       </select>
     HTML
 
@@ -181,6 +186,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
     expected = <<-HTML
       <select id="subregion_code" name="subregion_code">
         <option value="AO">Airstrip One</option>
+<option value="AT">Airstrip-Two</option>
       </select>
     HTML
 
@@ -196,6 +202,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
         <option value="AO">Airstrip One</option>
         <option disabled>-------------</option>
         <option value="AO">Airstrip One</option>
+<option value="AT">Airstrip-Two</option>
       </select>
     HTML
 
@@ -210,6 +217,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
       <select id="subregion_code" name="subregion_code">
         <option value="">Please select</option>
         <option value="AO">Airstrip One</option>
+<option value="AT">Airstrip-Two</option>
       </select>
     HTML
 
@@ -220,19 +228,11 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
 
   def test_region_options_for_select
     regions = Carmen::Country.all
-    if Rails::VERSION::MAJOR == 3
-      expected = <<-HTML
-        <option value="ES">Eastasia</option>
-        <option value="EU">Eurasia</option>
-        <option value="OC" selected="selected">Oceania</option>
-      HTML
-    else
-      expected = <<-HTML
-        <option value="ES">Eastasia</option>
-        <option value="EU">Eurasia</option>
-        <option selected="selected" value="OC">Oceania</option>
-      HTML
-    end
+    expected = <<-HTML
+      <option value="ES">Eastasia</option>
+      <option value="EU">Eurasia</option>
+      <option selected="selected" value="OC">Oceania</option>
+    HTML
     html = region_options_for_select(regions, 'OC')
 
     assert_equal_markup(expected, html)
@@ -252,7 +252,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
   end
 
   def test_form_builder_country_select
-    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {}, lambda{})
+    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {})
 
     html = form.country_select('attribute_name')
     expected = <<-HTML
@@ -268,14 +268,14 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
 
   def test_form_builder_selected_country
     @object.country_code = 'OC'
-    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {}, lambda{})
+    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {})
     @html = form.country_select('country_code')
 
     assert_select('option[selected="selected"][value="OC"]')
   end
 
   def test_form_builder_country_select_deprecated_api
-    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {}, lambda{})
+    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {})
 
     html = form.country_select('attribute_name', ['ES'])
     expected = <<-HTML
@@ -292,11 +292,12 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
   end
 
   def test_form_builder_subregion_select
-    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {}, lambda{})
+    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {})
     html = form.subregion_select(:subregion_code, 'OC')
     expected = <<-HTML
       <select id="object_subregion_code" name="object[subregion_code]">
         <option value="AO">Airstrip One</option>
+<option value="AT">Airstrip-Two</option>
       </select>
     HTML
 
@@ -305,7 +306,7 @@ class CarmenViewHelperTest < MiniTest::Unit::TestCase
 
   def test_form_builder_selected_subregion
     @object.subregion_code = 'AO'
-    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {}, lambda{})
+    form = ActionView::Helpers::FormBuilder.new(:object, @object, self, {})
     @html = form.subregion_select(:subregion_code, 'OC')
 
     assert_select('option[selected="selected"][value="AO"]')
